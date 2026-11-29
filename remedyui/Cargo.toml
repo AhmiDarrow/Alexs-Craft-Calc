@@ -1,6 +1,6 @@
 [package]
 name = "alexs-craft-calc"
-version = "2.1.4"
+version = "2.1.5"
 description = "Alex's Craft Calc on RemedyUI: soap and candle calculators with the craft wiki"
 authors = ["AhmiDarrow"]
 license = "MIT"
@@ -18,7 +18,7 @@ name = "alexs-craft-calc"
 path = "src/main.rs"
 
 [dependencies]
-remedy-ui = { path = "../../RemedyUI/crates/remedy-ui", features = ["image", "rich", "webstorage"] }
+remedy-ui = { git = "https://github.com/AhmiDarrow/RemedyUI.git", rev = "91a63ef825cf326bcdc768739f54efbb655ac869", features = ["image", "rich", "webstorage"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 
@@ -27,13 +27,13 @@ serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 ureq = "3.5"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-remedy-ui = { path = "../../RemedyUI/crates/remedy-ui", features = ["image", "rich", "webstorage", "web"] }
+remedy-ui = { git = "https://github.com/AhmiDarrow/RemedyUI.git", rev = "91a63ef825cf326bcdc768739f54efbb655ac869", features = ["image", "rich", "webstorage", "web"] }
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlIFrameElement", "console"] }
 
 [dev-dependencies]
 flate2 = "1"
-remedy-ui = { path = "../../RemedyUI/crates/remedy-ui", features = ["image", "rich", "webstorage", "headless"] }
+remedy-ui = { git = "https://github.com/AhmiDarrow/RemedyUI.git", rev = "91a63ef825cf326bcdc768739f54efbb655ac869", features = ["image", "rich", "webstorage", "headless"] }
 
 [profile.release]
 lto = "fat"

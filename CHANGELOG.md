@@ -4,6 +4,10 @@ All notable changes to **Alex's Craft Calc** are documented here.
 
 ## [Unreleased]
 
+## [2.1.5] — 2026-11-29 — RemedyUI edition
+
+- Updated to RemedyUI 1.3.1 for faster browser rendering on the CPU and cleaner browser shutdown.
+
 ## [2.1.4] — 2026-11-25 — RemedyUI edition
 
 ### Changed
