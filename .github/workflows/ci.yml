@@ -43,4 +43,9 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: remedyui -> target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: cargo test --locked --manifest-path remedyui/Cargo.toml
