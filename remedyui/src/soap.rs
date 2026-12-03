@@ -580,9 +580,15 @@ pub fn calculate(input: &SoapInput) -> SoapResult {
     }
 
     let mut additives: Vec<AdditiveResult> = Vec::new();
+    let mut citric_amount = 0.0;
+    let mut additive_total = 0.0;
     for a in &input.additives {
         if a.additive_id.is_empty() || !a.amount.is_finite() || a.amount <= 0.0 {
             continue;
+        }
+        additive_total += a.amount;
+        if a.additive_id == "citric-acid" {
+            citric_amount += a.amount;
         }
         let add = data::additive(&a.additive_id);
         let pct_of_oils = if total_oils > 0.0 { (a.amount / total_oils) * 100.0 } else { 0.0 };
@@ -624,8 +630,6 @@ pub fn calculate(input: &SoapInput) -> SoapResult {
         });
     }
 
-    let citric_amount =
-        additives.iter().filter(|a| a.additive_id == "citric-acid").fold(0.0, |s, a| s + a.amount);
     let citric_lye_comp = citric_amount
         * match input.lye_type {
             Lye::Naoh => CITRIC_NAOH_COMP,
@@ -661,7 +665,6 @@ pub fn calculate(input: &SoapInput) -> SoapResult {
 
     let fragrance = total_oils * (clamp(input.fragrance_pct, 0.0, 10.0, 0.0) / 100.0);
     let lye_solution = lye_with_superfat + water;
-    let additive_total = additives.iter().fold(0.0, |s, a| s + a.amount);
     let total_batch = total_oils + lye_with_superfat + water + fragrance + additive_total;
 
     let coconutish = breakdown
@@ -704,7 +707,7 @@ pub fn calculate(input: &SoapInput) -> SoapResult {
         weighted_ins,
         quality,
         additives,
-        additive_total,
+        additive_total: round(additive_total, 2),
         warnings,
         locked: false,
     }

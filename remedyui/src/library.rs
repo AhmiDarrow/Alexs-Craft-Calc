@@ -123,8 +123,15 @@ impl Library {
         Library { backing }
     }
 
+    pub(crate) fn read_raw(&self, key: &str) -> Result<Vec<Value>, String> {
+        self.backing
+            .load::<Vec<Value>>(key)
+            .map(Option::unwrap_or_default)
+            .map_err(|error| format!("Could not read {key}: {error}"))
+    }
+
     fn raw(&self, key: &str) -> Vec<Value> {
-        self.backing.load::<Vec<Value>>(key).ok().flatten().unwrap_or_default()
+        self.read_raw(key).unwrap_or_default()
     }
 
     /// The stored soap objects.
@@ -154,31 +161,33 @@ impl Library {
 
     /// Saves a soap recipe (by id, then by name). An error means nothing was written.
     pub fn save_soap(&self, fields: &Value) -> Result<Saved<SoapRecipe>, String> {
-        let (next, saved) = storage::save_soap(&self.soap_raw(), fields);
+        let (next, saved) = storage::save_soap(&self.read_raw(keys::SOAP)?, fields);
         self.backing.save(keys::SOAP, &next).map_err(|e| format!("Could not save: {e}"))?;
         Ok(saved)
     }
 
     /// Saves a candle recipe.
     pub fn save_candle(&self, fields: &Value) -> Result<Saved<CandleRecipe>, String> {
-        let (next, saved) = storage::save_candle(&self.candle_raw(), fields);
+        let (next, saved) = storage::save_candle(&self.read_raw(keys::CANDLE)?, fields);
         self.backing.save(keys::CANDLE, &next).map_err(|e| format!("Could not save: {e}"))?;
         Ok(saved)
     }
 
     /// Deletes a soap recipe.
     pub fn delete_soap(&self, id: &str) -> Result<(), String> {
-        self.backing.save(keys::SOAP, &storage::delete_soap(&self.soap_raw(), id))
+        self.backing.save(keys::SOAP, &storage::delete_soap(&self.read_raw(keys::SOAP)?, id))
     }
 
     /// Deletes a candle recipe.
     pub fn delete_candle(&self, id: &str) -> Result<(), String> {
-        self.backing.save(keys::CANDLE, &storage::delete_candle(&self.candle_raw(), id))
+        self.backing.save(keys::CANDLE, &storage::delete_candle(&self.read_raw(keys::CANDLE)?, id))
     }
 
     /// Merges a parsed recipe file into the library (Load).
     pub fn merge(&self, parsed: &Parsed) -> Result<Merged, String> {
-        let (soap, candle, merged) = storage::merge_imported(&self.soap_raw(), &self.candle_raw(), parsed);
+        let soap = if parsed.soap.is_empty() { Vec::new() } else { self.read_raw(keys::SOAP)? };
+        let candle = if parsed.candle.is_empty() { Vec::new() } else { self.read_raw(keys::CANDLE)? };
+        let (soap, candle, merged) = storage::merge_imported(&soap, &candle, parsed);
         if !parsed.soap.is_empty() {
             self.backing.save(keys::SOAP, &soap)?;
         }

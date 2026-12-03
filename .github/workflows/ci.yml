@@ -32,3 +32,15 @@ jobs:
 
       - name: Typecheck
         run: npx tsc -b
+
+  remedyui:
+    name: RemedyUI app tests
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: remedyui -> target
+      - run: cargo test --locked --manifest-path remedyui/Cargo.toml

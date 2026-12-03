@@ -244,3 +244,28 @@ fn a_real_chromium_store_from_the_shipped_app_imports_exactly() {
     assert_eq!(lib.backing.load::<String>(keys::MODE).expect("mode").as_deref(), Some("candle"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn writes_preserve_unreadable_recipe_collections() {
+    let backing = Backing::memory();
+    let lib = Library::new(backing.clone());
+    let unreadable = serde_json::json!({"unrecognized": ["keep me"]});
+    let fields = serde_json::json!({"name": "Test recipe"});
+    let old = fixture();
+    let parsed = storage::parse_share_payload(
+        &serde_json::to_string(&stored(&old, legacy::SOAP_KEY)[0]).expect("recipe JSON"),
+    )
+    .expect("importable recipe");
+
+    backing.save(keys::SOAP, &unreadable).unwrap();
+    assert!(lib.save_soap(&fields).is_err());
+    assert!(lib.delete_soap("unrelated").is_err());
+    assert!(lib.merge(&parsed).is_err());
+    assert!(legacy::import(&lib, &items(&old["localStorage"]), "2026-12-03").is_err());
+    assert_eq!(backing.load::<Value>(keys::SOAP).unwrap(), Some(unreadable.clone()));
+
+    backing.save(keys::CANDLE, &unreadable).unwrap();
+    assert!(lib.save_candle(&fields).is_err());
+    assert!(lib.delete_candle("unrelated").is_err());
+    assert_eq!(backing.load::<Value>(keys::CANDLE).unwrap(), Some(unreadable));
+}

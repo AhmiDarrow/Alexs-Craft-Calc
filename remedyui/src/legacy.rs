@@ -104,7 +104,7 @@ pub fn import(lib: &Library, items: &LegacyItems, now_iso: &str) -> Result<Migra
     b.flush()?;
 
     // 2. Recipes, unchanged; anything unreadable kept apart.
-    let mut unreadable = lib.unreadable();
+    let mut unreadable = lib.read_raw(keys::UNREADABLE)?;
     let unreadable_before = unreadable.len();
     let mut take = |key: &str, valid: fn(&Value) -> bool| -> Vec<Value> {
         let Some(raw) = items.text.get(key) else { return Vec::new() };
@@ -144,8 +144,8 @@ pub fn import(lib: &Library, items: &LegacyItems, now_iso: &str) -> Result<Migra
         }
         out
     };
-    let soap = merge(lib.soap_raw(), &soap_in);
-    let candle = merge(lib.candle_raw(), &candle_in);
+    let soap = merge(lib.read_raw(keys::SOAP)?, &soap_in);
+    let candle = merge(lib.read_raw(keys::CANDLE)?, &candle_in);
 
     // 3. Preferences, read the way the shipped app read them.
     let mode = if items.text.get(MODE_KEY).map(String::as_str) == Some("candle") { "candle" } else { "soap" };
@@ -188,9 +188,9 @@ pub fn import(lib: &Library, items: &LegacyItems, now_iso: &str) -> Result<Migra
     }
     b.flush()?;
 
-    let soap_back = lib.soap_raw();
-    let candle_back = lib.candle_raw();
-    let unread_back = lib.unreadable();
+    let soap_back = lib.read_raw(keys::SOAP)?;
+    let candle_back = lib.read_raw(keys::CANDLE)?;
+    let unread_back = lib.read_raw(keys::UNREADABLE)?;
     let all_there = soap_in.iter().all(|v| soap_back.contains(v))
         && candle_in.iter().all(|v| candle_back.contains(v))
         && unreadable.iter().all(|v| unread_back.contains(v))

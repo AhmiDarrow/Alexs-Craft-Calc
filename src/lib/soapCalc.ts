@@ -529,8 +529,9 @@ export function calculateSoap(input: SoapInput): SoapResult {
   }
 
   // Additives — weights are in the recipe unit; usage is checked as % of total oils.
-  const additives: AdditiveResultLine[] = (input.additives ?? [])
+  const validAdditives = (input.additives ?? [])
     .filter((a) => a.additiveId && Number.isFinite(a.amount) && a.amount > 0)
+  const additives: AdditiveResultLine[] = validAdditives
     .map((a) => {
       const add = getAdditive(a.additiveId)
       const pctOfOils = totalOils > 0 ? (a.amount / totalOils) * 100 : 0
@@ -560,7 +561,7 @@ export function calculateSoap(input: SoapInput): SoapResult {
     })
 
   // Citric acid neutralizes lye — compensate automatically (stoichiometric factors).
-  const citricAmount = additives
+  const citricAmount = validAdditives
     .filter((a) => a.additiveId === 'citric-acid')
     .reduce((s, a) => s + a.amount, 0)
   const citricLyeComp =
@@ -597,7 +598,7 @@ export function calculateSoap(input: SoapInput): SoapResult {
 
   const fragrance = totalOils * (clamp(input.fragrancePct, 0, 10, 0) / 100)
   const lyeSolution = lyeWithSuperfat + water
-  const additiveTotal = additives.reduce((s, a) => s + a.amount, 0)
+  const additiveTotal = validAdditives.reduce((s, a) => s + a.amount, 0)
   const totalBatch = totalOils + lyeWithSuperfat + water + fragrance + additiveTotal
 
   // Soft checks
@@ -637,7 +638,7 @@ export function calculateSoap(input: SoapInput): SoapResult {
     weightedIns,
     quality,
     additives,
-    additiveTotal,
+    additiveTotal: round(additiveTotal, 2),
     warnings,
   }
 }
