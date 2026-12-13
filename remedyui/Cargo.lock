@@ -152,7 +152,7 @@ dependencies = [
 
 [[package]]
 name = "alexs-craft-calc"
-version = "2.1.6"
+version = "2.1.7"
 dependencies = [
  "flate2",
  "remedy-ui",

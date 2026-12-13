@@ -119,6 +119,18 @@
     "ru": "Не удалось перенести сохранённые рецепты: {e}",
     "zh-CN": "无法迁移已保存的配方：{e}"
   },
+  "Could not delete: {e}": {
+    "de": "Löschen nicht möglich: {e}",
+    "es": "No se pudo eliminar: {e}",
+    "fr": "Suppression impossible : {e}",
+    "it": "Impossibile eliminare: {e}",
+    "ja": "削除できませんでした: {e}",
+    "ko": "삭제하지 못했습니다: {e}",
+    "pl": "Nie udało się usunąć: {e}",
+    "pt-BR": "Não foi possível excluir: {e}",
+    "ru": "Не удалось удалить: {e}",
+    "zh-CN": "无法删除：{e}"
+  },
   "Could not read recipes from the previous version: {e}": {
     "de": "Rezepte der vorherigen Version konnten nicht gelesen werden: {e}",
     "es": "No se pudieron leer las recetas de la versión anterior: {e}",
@@ -143,6 +155,18 @@
     "ru": "Не удалось прочитать сохранённые рецепты: {e}",
     "zh-CN": "无法读取已保存的配方：{e}"
   },
+  "Could not save: {e}": {
+    "de": "Speichern nicht möglich: {e}",
+    "es": "No se pudo guardar: {e}",
+    "fr": "Enregistrement impossible : {e}",
+    "it": "Impossibile salvare: {e}",
+    "ja": "保存できませんでした: {e}",
+    "ko": "저장하지 못했습니다: {e}",
+    "pl": "Nie udało się zapisać: {e}",
+    "pt-BR": "Não foi possível salvar: {e}",
+    "ru": "Не удалось сохранить: {e}",
+    "zh-CN": "无法保存：{e}"
+  },
   "Could not tidy the import backup: {e}": {
     "de": "Die Import-Sicherung konnte nicht aufgeräumt werden: {e}",
     "es": "No se pudo limpiar la copia de importación: {e}",
@@ -154,6 +178,42 @@
     "pt-BR": "Não foi possível limpar o backup da importação: {e}",
     "ru": "Не удалось убрать резервную копию импорта: {e}",
     "zh-CN": "无法清理导入备份：{e}"
+  },
+  "Delete": {
+    "de": "Löschen",
+    "es": "Eliminar",
+    "fr": "Supprimer",
+    "it": "Elimina",
+    "ja": "削除",
+    "ko": "삭제",
+    "pl": "Usuń",
+    "pt-BR": "Excluir",
+    "ru": "Удалить",
+    "zh-CN": "删除"
+  },
+  "Delete saved recipe?": {
+    "de": "Gespeichertes Rezept löschen?",
+    "es": "¿Eliminar la receta guardada?",
+    "fr": "Supprimer la recette enregistrée ?",
+    "it": "Eliminare la ricetta salvata?",
+    "ja": "保存済みのレシピを削除しますか？",
+    "ko": "저장된 레시피를 삭제할까요?",
+    "pl": "Usunąć zapisany przepis?",
+    "pt-BR": "Excluir a receita salva?",
+    "ru": "Удалить сохранённый рецепт?",
+    "zh-CN": "删除已保存的配方？"
+  },
+  "Delete “{name}” from your saved recipes? This cannot be undone.": {
+    "de": "„{name}“ aus deinen gespeicherten Rezepten löschen? Das lässt sich nicht rückgängig machen.",
+    "es": "¿Eliminar «{name}» de tus recetas guardadas? No se puede deshacer.",
+    "fr": "Supprimer « {name} » de vos recettes enregistrées ? Cette action est irréversible.",
+    "it": "Eliminare «{name}» dalle ricette salvate? L'operazione non si può annullare.",
+    "ja": "保存済みのレシピから「{name}」を削除しますか？元に戻せません。",
+    "ko": "저장된 레시피에서 “{name}”을(를) 삭제할까요? 되돌릴 수 없습니다.",
+    "pl": "Usunąć „{name}” z zapisanych przepisów? Tego nie można cofnąć.",
+    "pt-BR": "Excluir “{name}” das suas receitas salvas? Isso não pode ser desfeito.",
+    "ru": "Удалить «{name}» из сохранённых рецептов? Это действие нельзя отменить.",
+    "zh-CN": "要从已保存的配方中删除“{name}”吗？此操作无法撤销。"
   },
   "Enter a Total oils weight or some oil weights first": {
     "de": "Geben Sie zuerst „Öle gesamt“ oder Ölgewichte ein",

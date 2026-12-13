@@ -214,7 +214,9 @@ fn saved_list(ctx: &Ctx, form: Signal<CandleForm>) -> El {
     let rows = w::for_each(
         &w::column(ui).gap(unit / 2.0).fill_width(),
         saved,
-        |r: &storage::CandleRecipe| r.id.clone(),
+        // Keyed by the whole recipe, not its id: an Update keeps the id, and the row must show
+        // (and load) what was saved now, not what was saved when the list was built.
+        |r: &storage::CandleRecipe| serde_json::to_string(r).unwrap_or_else(|_| r.id.clone()),
         move |r| saved_row(&c, form, r),
     );
     w::column(ui).gap(unit).fill_width().child(empty).child(share_all).child(rows)
@@ -257,19 +259,22 @@ fn saved_row(ctx: &Ctx, form: Signal<CandleForm>, r: &storage::CandleRecipe) -> 
     );
     let (c, id) = (ctx.clone(), r.id.clone());
     let id2 = id.clone();
+    let name = r.name.clone();
     let del = w::icon_button(ui, w::Icon::Close, format!("Delete {}", r.name), move || {
-        match c.lib.delete_candle(&id2) {
-            Ok(()) => {
-                form.update(|f| {
-                    if f.active_recipe_id.as_deref() == Some(id2.as_str()) {
-                        f.active_recipe_id = None;
-                    }
-                });
-                c.refresh();
-                c.toast("Recipe deleted");
-            }
-            Err(e) => c.toast(&e),
-        }
+        // A tap on the × is easy to make by mistake on a phone, and a delete cannot be
+        // undone: ask first.
+        let (c2, id3) = (c.clone(), id2.clone());
+        let _ = w::dialog(
+            &c.ui,
+            "Delete saved recipe?",
+            format!("Delete “{name}” from your saved recipes? This cannot be undone."),
+            vec![
+                w::DialogButton::new(crate::i18n::tr("Delete"), "danger", move || {
+                    delete_saved(&c2, form, &id3)
+                }),
+                w::DialogButton::new(crate::i18n::tr("Cancel"), "quiet", || {}),
+            ],
+        );
     });
     let row = w::row(ui)
         .gap(unit)
@@ -290,6 +295,22 @@ fn saved_row(ctx: &Ctx, form: Signal<CandleForm>, r: &storage::CandleRecipe) -> 
     })
 }
 
+/// Deletes a saved recipe the person agreed to delete.
+fn delete_saved(c: &Ctx, form: Signal<CandleForm>, id: &str) {
+    match c.lib.delete_candle(id) {
+        Ok(()) => {
+            form.update(|f| {
+                if f.active_recipe_id.as_deref() == Some(id) {
+                    f.active_recipe_id = None;
+                }
+            });
+            c.refresh();
+            c.toast("Recipe deleted");
+        }
+        Err(e) => c.toast(&e),
+    }
+}
+
 fn save_recipe(ctx: &Ctx, form: Signal<CandleForm>) {
     let payload = form.with_untracked(CandleForm::save_payload).unwrap_or(Value::Null);
     let name = payload["name"].as_str().unwrap_or_default().to_owned();
@@ -298,21 +319,29 @@ fn save_recipe(ctx: &Ctx, form: Signal<CandleForm>) {
     let collision = storage::candle_name_collision(&list, &name, active.as_deref())
         .map(|r| (r.id.clone(), r.name.clone()));
     let c = ctx.clone();
-    let commit = move || match c.lib.save_candle(&payload) {
-        Ok(saved) => {
-            let name = saved.recipe.name.clone();
-            form.update(|f| {
-                f.active_recipe_id = Some(saved.recipe.id.clone());
-                f.recipe_name = name.clone();
-            });
-            c.refresh();
-            c.toast(&if saved.overwritten {
-                format!("Updated “{name}”")
-            } else {
-                format!("Saved “{name}”")
-            });
+    // `target`: the saved recipe to replace (the one whose name this takes, once the person
+    // agreed), else the one being edited, matched by id and then by name.
+    let commit = move |target: Option<String>| {
+        let mut payload = payload.clone();
+        if let (Some(id), Some(fields)) = (target, payload.as_object_mut()) {
+            fields.insert("id".into(), Value::String(id));
         }
-        Err(e) => c.toast(&e),
+        match c.lib.save_candle(&payload) {
+            Ok(saved) => {
+                let name = saved.recipe.name.clone();
+                form.update(|f| {
+                    f.active_recipe_id = Some(saved.recipe.id.clone());
+                    f.recipe_name = name.clone();
+                });
+                c.refresh();
+                c.toast(&if saved.overwritten {
+                    format!("Updated “{name}”")
+                } else {
+                    format!("Saved “{name}”")
+                });
+            }
+            Err(e) => c.toast(&e),
+        }
     };
     match collision {
         Some((cid, cname)) if Some(cid.as_str()) != active.as_deref() => {
@@ -322,12 +351,14 @@ fn save_recipe(ctx: &Ctx, form: Signal<CandleForm>) {
                 "Overwrite saved recipe?",
                 format!("A saved candle recipe named “{cname}” already exists. Overwrite it?"),
                 vec![
-                    w::DialogButton::new(crate::i18n::tr("Overwrite"), "danger", move || commit()),
+                    w::DialogButton::new(crate::i18n::tr("Overwrite"), "danger", move || {
+                        commit(Some(cid.clone()))
+                    }),
                     w::DialogButton::new(crate::i18n::tr("Cancel"), "quiet", || {}),
                 ],
             );
         }
-        _ => commit(),
+        _ => commit(None),
     }
 }
 
@@ -355,7 +386,11 @@ fn load_file(ctx: &Ctx, form: Signal<CandleForm>) {
                 }
                 c.toast(&storage::import_summary(&merged));
             }
-            Err(e) => c.toast(&e),
+            Err(e) => {
+                // Soap may be in while candle failed (or the other way): show what is saved.
+                c.refresh();
+                c.toast(&e);
+            }
         }
     });
 }
