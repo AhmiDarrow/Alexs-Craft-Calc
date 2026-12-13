@@ -428,3 +428,27 @@ fn overwrite_replaces_the_recipe_with_that_name_and_keeps_the_one_edited() {
     assert!(names.iter().any(|n| n.starts_with("Castile-ish — ")), "the recipe edited is kept: {names:?}");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn deleting_a_saved_recipe_asks_first() {
+    let dir = temp("delete");
+    let mut app = start_in(&dir, none());
+    set_text(&mut app, "Recipe name", "Keep me");
+    assert!(app.press(Role::Button, "Save"));
+    app.frames(2);
+    assert!(app.press(Role::Button, "Saved (1)"));
+    app.frames(2);
+    assert!(app.press(Role::Button, "Delete Keep me"));
+    app.frames(2);
+    assert!(has_label(&app, "Delete “Keep me” from your saved recipes? This cannot be undone."));
+    assert!(app.press(Role::Button, "Cancel"));
+    app.frames(2);
+    assert_eq!(saved_names(&app).len(), 1, "Cancel keeps it");
+    assert!(app.press(Role::Button, "Delete Keep me"));
+    app.frames(2);
+    assert!(app.press(Role::Button, "Delete"));
+    app.frames(2);
+    assert!(saved_names(&app).is_empty(), "Delete removes it");
+    assert!(has_label(&app, "No saved soap recipes yet."));
+    let _ = std::fs::remove_dir_all(dir);
+}

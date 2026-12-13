@@ -175,12 +175,16 @@ impl Library {
 
     /// Deletes a soap recipe.
     pub fn delete_soap(&self, id: &str) -> Result<(), String> {
-        self.backing.save(keys::SOAP, &storage::delete_soap(&self.read_raw(keys::SOAP)?, id))
+        self.backing
+            .save(keys::SOAP, &storage::delete_soap(&self.read_raw(keys::SOAP)?, id))
+            .map_err(|e| format!("Could not delete: {e}"))
     }
 
     /// Deletes a candle recipe.
     pub fn delete_candle(&self, id: &str) -> Result<(), String> {
-        self.backing.save(keys::CANDLE, &storage::delete_candle(&self.read_raw(keys::CANDLE)?, id))
+        self.backing
+            .save(keys::CANDLE, &storage::delete_candle(&self.read_raw(keys::CANDLE)?, id))
+            .map_err(|e| format!("Could not delete: {e}"))
     }
 
     /// Merges a parsed recipe file into the library (Load).
@@ -188,11 +192,12 @@ impl Library {
         let soap = if parsed.soap.is_empty() { Vec::new() } else { self.read_raw(keys::SOAP)? };
         let candle = if parsed.candle.is_empty() { Vec::new() } else { self.read_raw(keys::CANDLE)? };
         let (soap, candle, merged) = storage::merge_imported(&soap, &candle, parsed);
+        // Failures read as such ("Could not …"), so the person sees an error, not a success.
         if !parsed.soap.is_empty() {
-            self.backing.save(keys::SOAP, &soap)?;
+            self.backing.save(keys::SOAP, &soap).map_err(|e| format!("Could not save: {e}"))?;
         }
         if !parsed.candle.is_empty() {
-            self.backing.save(keys::CANDLE, &candle)?;
+            self.backing.save(keys::CANDLE, &candle).map_err(|e| format!("Could not save: {e}"))?;
         }
         Ok(merged)
     }

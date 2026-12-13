@@ -297,19 +297,22 @@ fn saved_row(ctx: &Ctx, form: Signal<SoapForm>, r: &storage::SoapRecipe) -> El {
         Semantics::new(Role::Button).label(crate::i18n::tr(&label)).action(remedy_ui::a11y::Action::Click),
     );
     let (c, id2) = (ctx.clone(), id.clone());
+    let name = r.name.clone();
     let del = w::icon_button(ui, w::Icon::Close, format!("Delete {}", r.name), move || {
-        match c.lib.delete_soap(&id2) {
-            Ok(()) => {
-                form.update(|f| {
-                    if f.active_recipe_id.as_deref() == Some(id2.as_str()) {
-                        f.active_recipe_id = None;
-                    }
-                });
-                c.refresh();
-                c.toast("Recipe deleted");
-            }
-            Err(e) => c.toast(&e),
-        }
+        // A tap on the × is easy to make by mistake on a phone, and a delete cannot be
+        // undone: ask first.
+        let (c2, id3) = (c.clone(), id2.clone());
+        let _ = w::dialog(
+            &c.ui,
+            "Delete saved recipe?",
+            format!("Delete “{name}” from your saved recipes? This cannot be undone."),
+            vec![
+                w::DialogButton::new(crate::i18n::tr("Delete"), "danger", move || {
+                    delete_saved(&c2, form, &id3)
+                }),
+                w::DialogButton::new(crate::i18n::tr("Cancel"), "quiet", || {}),
+            ],
+        );
     });
     let row = w::row(ui)
         .gap(unit)
@@ -329,6 +332,22 @@ fn saved_row(ctx: &Ctx, form: Signal<SoapForm>, r: &storage::SoapRecipe) -> El {
         let active = form.with(|f| f.active_recipe_id.as_deref() == Some(id.as_str()));
         el.state(States::SELECTED, active);
     })
+}
+
+/// Deletes a saved recipe the person agreed to delete.
+fn delete_saved(c: &Ctx, form: Signal<SoapForm>, id: &str) {
+    match c.lib.delete_soap(id) {
+        Ok(()) => {
+            form.update(|f| {
+                if f.active_recipe_id.as_deref() == Some(id) {
+                    f.active_recipe_id = None;
+                }
+            });
+            c.refresh();
+            c.toast("Recipe deleted");
+        }
+        Err(e) => c.toast(&e),
+    }
 }
 
 fn save_recipe(ctx: &Ctx, form: Signal<SoapForm>) {
@@ -407,7 +426,11 @@ fn load_file(ctx: &Ctx, form: Signal<SoapForm>) {
                 }
                 c.toast(&storage::import_summary(&merged));
             }
-            Err(e) => c.toast(&e),
+            Err(e) => {
+                // Soap may be in while candle failed (or the other way): show what is saved.
+                c.refresh();
+                c.toast(&e);
+            }
         }
     });
 }
