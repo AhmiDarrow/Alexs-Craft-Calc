@@ -4,6 +4,30 @@ All notable changes to **Alex's Craft Calc** are documented here.
 
 ## [Unreleased]
 
+## [2.1.7] — 2026-12-13 — RemedyUI edition
+
+### Fixed
+- **Saved list after Update**: renaming or changing a saved recipe and pressing Update now shows
+  the new name and details in the open Saved list, and tapping it loads what you just saved
+  (it used to show and load the earlier version until the app restarted).
+- **Oil and additive breakdown**: changing Total oils or the weight unit now updates the amounts
+  and percentages in the batch results right away. Two rows of the same oil each get their line.
+- **Overwrite**: when you rename a recipe to the name of another saved one and choose Overwrite,
+  that other recipe is replaced and the one you were editing is kept, instead of leaving two
+  recipes with the same name.
+- A soap recipe saved without a name is named with today's date where you are, not the UTC date.
+- A failed delete or import now shows as an error, in your language, and the Saved lists show
+  whatever did get saved.
+
+### Changed
+- Deleting a saved soap or candle recipe asks first, so a stray tap on the × can't remove it.
+
+## [2.1.6] — 2026-12-03 — RemedyUI edition
+
+### Fixed
+- Saved recipes are kept when the library cannot be read.
+- Soap calculations use full-precision additive amounts.
+
 ## [2.1.5] — 2026-11-29 — RemedyUI edition
 
 - Updated to RemedyUI 1.3.1 for faster browser rendering on the CPU and cleaner browser shutdown.
