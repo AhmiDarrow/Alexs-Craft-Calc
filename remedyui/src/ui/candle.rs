@@ -214,7 +214,9 @@ fn saved_list(ctx: &Ctx, form: Signal<CandleForm>) -> El {
     let rows = w::for_each(
         &w::column(ui).gap(unit / 2.0).fill_width(),
         saved,
-        |r: &storage::CandleRecipe| r.id.clone(),
+        // Keyed by the whole recipe, not its id: an Update keeps the id, and the row must show
+        // (and load) what was saved now, not what was saved when the list was built.
+        |r: &storage::CandleRecipe| serde_json::to_string(r).unwrap_or_else(|_| r.id.clone()),
         move |r| saved_row(&c, form, r),
     );
     w::column(ui).gap(unit).fill_width().child(empty).child(share_all).child(rows)
@@ -298,21 +300,29 @@ fn save_recipe(ctx: &Ctx, form: Signal<CandleForm>) {
     let collision = storage::candle_name_collision(&list, &name, active.as_deref())
         .map(|r| (r.id.clone(), r.name.clone()));
     let c = ctx.clone();
-    let commit = move || match c.lib.save_candle(&payload) {
-        Ok(saved) => {
-            let name = saved.recipe.name.clone();
-            form.update(|f| {
-                f.active_recipe_id = Some(saved.recipe.id.clone());
-                f.recipe_name = name.clone();
-            });
-            c.refresh();
-            c.toast(&if saved.overwritten {
-                format!("Updated “{name}”")
-            } else {
-                format!("Saved “{name}”")
-            });
+    // `target`: the saved recipe to replace (the one whose name this takes, once the person
+    // agreed), else the one being edited, matched by id and then by name.
+    let commit = move |target: Option<String>| {
+        let mut payload = payload.clone();
+        if let (Some(id), Some(fields)) = (target, payload.as_object_mut()) {
+            fields.insert("id".into(), Value::String(id));
         }
-        Err(e) => c.toast(&e),
+        match c.lib.save_candle(&payload) {
+            Ok(saved) => {
+                let name = saved.recipe.name.clone();
+                form.update(|f| {
+                    f.active_recipe_id = Some(saved.recipe.id.clone());
+                    f.recipe_name = name.clone();
+                });
+                c.refresh();
+                c.toast(&if saved.overwritten {
+                    format!("Updated “{name}”")
+                } else {
+                    format!("Saved “{name}”")
+                });
+            }
+            Err(e) => c.toast(&e),
+        }
     };
     match collision {
         Some((cid, cname)) if Some(cid.as_str()) != active.as_deref() => {
@@ -322,12 +332,14 @@ fn save_recipe(ctx: &Ctx, form: Signal<CandleForm>) {
                 "Overwrite saved recipe?",
                 format!("A saved candle recipe named “{cname}” already exists. Overwrite it?"),
                 vec![
-                    w::DialogButton::new(crate::i18n::tr("Overwrite"), "danger", move || commit()),
+                    w::DialogButton::new(crate::i18n::tr("Overwrite"), "danger", move || {
+                        commit(Some(cid.clone()))
+                    }),
                     w::DialogButton::new(crate::i18n::tr("Cancel"), "quiet", || {}),
                 ],
             );
         }
-        _ => commit(),
+        _ => commit(None),
     }
 }
 

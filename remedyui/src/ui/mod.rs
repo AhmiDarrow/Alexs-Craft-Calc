@@ -336,6 +336,9 @@ pub fn open_at(app: &App, source: LegacySource, start: Start) {
             ctx.locale.set(l);
         }
         follow_language(&ctx, start.mode.clone());
+        // Once per window: the content is built again on a change of language, the shortcuts
+        // are not (a second set would toggle the wiki twice, so F1 would seem to do nothing).
+        shortcuts(&ctx);
         wiki::attach(&ctx);
         if let Some(w) = start.wiki.clone() {
             ctx.wiki.set(Some(w));
@@ -490,7 +493,6 @@ pub fn shell(ctx: &Ctx, start_mode: Option<String>) -> El {
         .child(candle_view)
         .child(footer);
 
-    shortcuts(ctx);
     w::scroll(ui).fill_width().align(remedy_ui::layout::Align::Center).child(content)
 }
 

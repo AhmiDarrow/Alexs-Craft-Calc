@@ -335,3 +335,96 @@ fn print_opens_the_print_dialog_with_the_recipe() {
     assert!(prints[0].2.contains("Olive Oil"), "the recipe is on the page");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Sets a text field's text as a screen reader would, then runs frames.
+fn set_text(app: &mut TestApp, name: &str, text: &str) {
+    let ui = app.ui().expect("window");
+    let node = app
+        .reader_view()
+        .into_iter()
+        .find(|n| n.role == Role::TextInput && n.name.as_deref() == Some(name))
+        .unwrap_or_else(|| panic!("no text field {name}"));
+    assert!(ui.accessibility_set_value(node.id, text), "set {name}");
+    app.frames(2);
+}
+
+fn saved_names(app: &TestApp) -> Vec<String> {
+    app.reader_view()
+        .into_iter()
+        .filter(|n| n.role == Role::Button)
+        .filter_map(|n| n.name)
+        .filter(|s| s.contains(" — ") && s.contains(" oils · "))
+        .collect()
+}
+
+#[test]
+fn f1_still_opens_the_wiki_after_a_change_of_language() {
+    let dir = temp("f1-lang");
+    let mut app = start_in(&dir, none());
+    assert!(app.press(Role::ComboBox, "Language"));
+    app.frames(2);
+    assert!(app.press(Role::Option, "Deutsch"));
+    app.frames(3);
+    app.key(KeyEvent::press(Key::F(1)));
+    app.frames(2);
+    assert!(app.find(Role::Dialog, "Handwerks-Wiki").is_some(), "F1 opens the wiki after a language change");
+    app.key(KeyEvent::press(Key::Escape));
+    app.frames(2);
+    assert!(app.find(Role::Dialog, "Handwerks-Wiki").is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_oil_breakdown_follows_a_new_total() {
+    let dir = temp("breakdown");
+    let mut app = start_in(&dir, none());
+    assert!(has_label(&app, "8.82 oz · 25%"), "coconut at the default 35.274 oz");
+    set_number(&mut app, "Total oils weight", 0, "50");
+    assert!(has_label(&app, "20 oz · 40%"), "olive follows the new total");
+    assert!(!has_label(&app, "8.82 oz · 25%"), "the old amounts are gone");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_updated_recipe_shows_and_loads_what_was_saved() {
+    let dir = temp("update-list");
+    let mut app = start_in(&dir, none());
+    set_text(&mut app, "Recipe name", "First bar");
+    assert!(app.press(Role::Button, "Save"));
+    app.frames(2);
+    set_text(&mut app, "Recipe name", "Renamed bar");
+    assert!(app.press(Role::Button, "Update"));
+    app.frames(2);
+    assert!(app.press(Role::Button, "Saved (1)"));
+    app.frames(2);
+    let names = saved_names(&app);
+    assert_eq!(names.len(), 1, "{names:?}");
+    assert!(names[0].starts_with("Renamed bar — "), "{names:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn overwrite_replaces_the_recipe_with_that_name_and_keeps_the_one_edited() {
+    let dir = temp("overwrite");
+    let mut app = start_in(&dir, none());
+    set_text(&mut app, "Recipe name", "Lavender");
+    assert!(app.press(Role::Button, "Save"));
+    app.frames(2);
+    // A second recipe, then renamed to the first one's name.
+    assert!(app.press(Role::Button, "Castile-ish"));
+    app.frames(2);
+    assert!(app.press(Role::Button, "Save"));
+    app.frames(2);
+    set_text(&mut app, "Recipe name", "Lavender");
+    assert!(app.press(Role::Button, "Update"));
+    app.frames(2);
+    assert!(app.press(Role::Button, "Overwrite"));
+    app.frames(2);
+    assert!(app.press(Role::Button, "Saved (2)"));
+    app.frames(2);
+    let names = saved_names(&app);
+    assert_eq!(names.len(), 2, "{names:?}");
+    assert!(names.iter().any(|n| n.starts_with("Lavender — 1 oils")), "the castile took the name: {names:?}");
+    assert!(names.iter().any(|n| n.starts_with("Castile-ish — ")), "the recipe edited is kept: {names:?}");
+    let _ = std::fs::remove_dir_all(dir);
+}

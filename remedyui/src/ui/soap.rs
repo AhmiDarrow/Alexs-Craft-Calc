@@ -29,10 +29,11 @@ struct S {
     add_keys: Signal<Vec<u64>>,
 }
 
-fn today() -> String {
-    let ms = storage::now_ms();
-    let days = (ms / 86_400_000) as i64;
-    let (y, m, d) = storage::civil_from_days(days);
+/// Today's date where the person is (the name a recipe saved without one gets), m/d/yyyy.
+fn today(ui: &remedy_ui::Ui) -> String {
+    let secs = i64::try_from(storage::now_ms() / 1000).unwrap_or(0);
+    let offset = i64::from(remedy_ui::reactive::untrack(|| ui.local_time()).utc_offset);
+    let (y, m, d) = storage::civil_from_days((secs + offset).div_euclid(86_400));
     format!("{m}/{d}/{y}")
 }
 
@@ -257,7 +258,9 @@ fn saved_list(ctx: &Ctx, form: Signal<SoapForm>) -> El {
     let rows = w::for_each(
         &w::column(ui).gap(unit / 2.0).fill_width(),
         saved,
-        |r: &storage::SoapRecipe| r.id.clone(),
+        // Keyed by the whole recipe, not its id: an Update keeps the id, and the row must show
+        // (and load) what was saved now, not what was saved when the list was built.
+        |r: &storage::SoapRecipe| serde_json::to_string(r).unwrap_or_else(|_| r.id.clone()),
         move |r| saved_row(&c, form, r),
     );
     col.child(empty).child(share_all).child(rows)
@@ -330,28 +333,36 @@ fn saved_row(ctx: &Ctx, form: Signal<SoapForm>, r: &storage::SoapRecipe) -> El {
 
 fn save_recipe(ctx: &Ctx, form: Signal<SoapForm>) {
     let payload =
-        form.with_untracked(|f| f.save_payload(&format!("Soap {}", today()))).unwrap_or(Value::Null);
+        form.with_untracked(|f| f.save_payload(&format!("Soap {}", today(&ctx.ui)))).unwrap_or(Value::Null);
     let name = payload["name"].as_str().unwrap_or_default().to_owned();
     let active = form.with_untracked(|f| f.active_recipe_id.clone()).ok().flatten();
     let list = ctx.lib.soap();
     let collision =
         storage::soap_name_collision(&list, &name, active.as_deref()).map(|r| (r.id.clone(), r.name.clone()));
     let c = ctx.clone();
-    let commit = move || match c.lib.save_soap(&payload) {
-        Ok(saved) => {
-            let name = saved.recipe.name.clone();
-            form.update(|f| {
-                f.active_recipe_id = Some(saved.recipe.id.clone());
-                f.recipe_name = name.clone();
-            });
-            c.refresh();
-            c.toast(&if saved.overwritten {
-                format!("Updated “{name}”")
-            } else {
-                format!("Saved “{name}”")
-            });
+    // `target`: the saved recipe to replace (the one whose name this takes, once the person
+    // agreed), else the one being edited, matched by id and then by name.
+    let commit = move |target: Option<String>| {
+        let mut payload = payload.clone();
+        if let (Some(id), Some(fields)) = (target, payload.as_object_mut()) {
+            fields.insert("id".into(), Value::String(id));
         }
-        Err(e) => c.toast(&e),
+        match c.lib.save_soap(&payload) {
+            Ok(saved) => {
+                let name = saved.recipe.name.clone();
+                form.update(|f| {
+                    f.active_recipe_id = Some(saved.recipe.id.clone());
+                    f.recipe_name = name.clone();
+                });
+                c.refresh();
+                c.toast(&if saved.overwritten {
+                    format!("Updated “{name}”")
+                } else {
+                    format!("Saved “{name}”")
+                });
+            }
+            Err(e) => c.toast(&e),
+        }
     };
     match collision {
         Some((cid, cname)) if Some(cid.as_str()) != active.as_deref() => {
@@ -361,12 +372,14 @@ fn save_recipe(ctx: &Ctx, form: Signal<SoapForm>) {
                 "Overwrite saved recipe?",
                 format!("A saved soap recipe named “{cname}” already exists. Overwrite it?"),
                 vec![
-                    w::DialogButton::new(crate::i18n::tr("Overwrite"), "danger", move || commit()),
+                    w::DialogButton::new(crate::i18n::tr("Overwrite"), "danger", move || {
+                        commit(Some(cid.clone()))
+                    }),
                     w::DialogButton::new(crate::i18n::tr("Cancel"), "quiet", || {}),
                 ],
             );
         }
-        _ => commit(),
+        _ => commit(None),
     }
 }
 
@@ -401,7 +414,7 @@ fn load_file(ctx: &Ctx, form: Signal<SoapForm>) {
 
 fn share_recipe(ctx: &Ctx, form: Signal<SoapForm>) {
     let Ok((payload, text)) =
-        form.with_untracked(|f| (f.save_payload(&format!("Soap {}", today())), f.format_recipe_text()))
+        form.with_untracked(|f| (f.save_payload(&format!("Soap {}", today(&ctx.ui))), f.format_recipe_text()))
     else {
         return;
     };
@@ -1177,6 +1190,9 @@ fn quality_panel(ctx: &Ctx, s: S) -> El {
         .child(ratio)
 }
 
+/// A line of the oil breakdown as shown: its place, the oil, and "amount unit · pct%".
+type BreakdownLine = (usize, String, String, String);
+
 fn breakdown(ctx: &Ctx, s: S) -> El {
     let ui = &ctx.ui;
     let unit = ui.theme().spacing.unit;
@@ -1184,36 +1200,41 @@ fn breakdown(ctx: &Ctx, s: S) -> El {
     let c = ctx.clone();
     let list = {
         let boxed = w::column(ui).gap(unit / 2.0).fill_width();
-        let items = mirror(&boxed, move || result.with(|r| r.oil_breakdown.clone()));
-        w::for_each(
-            &boxed,
-            items,
-            |b: &crate::soap::OilBreakdown| format!("{}{}", b.oil_id, b.name),
-            move |b| {
-                let id = b.oil_id.clone();
-                let c2 = c.clone();
-                let u = c.ui.clone();
-                let line = format!(
-                    "{} {} · {}%",
-                    js::to_string(b.amount),
-                    form.with_untracked(|f| f.u().to_owned()).unwrap_or_default(),
-                    js::to_string(b.pct)
-                );
-                w::row(&u)
-                    .gap(unit)
-                    .fill_width()
-                    .child(
-                        w::link(&u, b.name.clone(), move || {
-                            c2.open_wiki(Some(&crate::wiki::oil_wiki_id(&id)))
-                        })
+        // Keyed by what each line shows, so a new Total oils or unit redraws the amounts (the
+        // oils stay the same), and the same oil on two rows keeps two lines.
+        let items = mirror(&boxed, move || {
+            let u = form.with(|f| f.u().to_owned());
+            result.with(|r| {
+                r.oil_breakdown
+                    .iter()
+                    .enumerate()
+                    .map(|(i, b)| {
+                        let line = format!("{} {u} · {}%", js::to_string(b.amount), js::to_string(b.pct));
+                        (i, b.oil_id.clone(), b.name.clone(), line)
+                    })
+                    .collect::<Vec<BreakdownLine>>()
+            })
+        });
+        w::for_each(&boxed, items, |l: &BreakdownLine| l.clone(), move |(_, id, name, line): &BreakdownLine| {
+            let id = id.clone();
+            let c2 = c.clone();
+            let u = c.ui.clone();
+            w::row(&u)
+                .gap(unit)
+                .fill_width()
+                .child(
+                    w::link(&u, name.clone(), move || c2.open_wiki(Some(&crate::wiki::oil_wiki_id(&id))))
                         .grow(1.0),
-                    )
-                    .child(w::text(&u, line))
-            },
-        )
+                )
+                .child(w::text(&u, line.clone()))
+        })
     };
     w::column(ui).gap(unit).fill_width().child(w::heading(ui, 3, "Oil breakdown")).child(list)
 }
+
+/// A line of the additive breakdown as shown: its place, the name, the chip, the chip's
+/// tooltip and whether the amount is in range.
+type AdditiveShown = (usize, String, String, String, bool);
 
 fn additive_breakdown(ctx: &Ctx, s: S) -> El {
     let ui = &ctx.ui;
@@ -1222,46 +1243,49 @@ fn additive_breakdown(ctx: &Ctx, s: S) -> El {
     let c = ctx.clone();
     let list = {
         let boxed = w::column(ui).gap(unit / 2.0).fill_width();
-        let items = mirror(&boxed, move || result.with(|r| r.additives.clone()));
-        w::for_each(
-            &boxed,
-            items,
-            |a: &crate::soap::AdditiveResult| format!("{}{}{}", a.additive_id, a.amount, a.status),
-            move |a| {
-                let c2 = c.clone();
-                let u = c.ui.clone();
-                let unit_s = form.with_untracked(|f| f.u().to_owned()).unwrap_or_default();
-                let (lo, hi) = (js::to_string(a.usage_min), js::to_string(a.usage_max));
-                let tag = match a.status.as_str() {
-                    "ok" => format!("OK {lo}–{hi}%"),
-                    "low" => format!("Low {lo}–{hi}%"),
-                    _ => format!("High max {hi}%"),
-                };
-                let title = match a.status.as_str() {
-                    "ok" => format!("Within {lo}–{hi}% of oils"),
-                    "low" => format!("Below recommended {lo}–{hi}% of oils"),
-                    _ => format!("Above recommended {lo}–{hi}% of oils"),
-                };
-                let chip = w::badge(
-                    &u,
-                    format!(
-                        "{} {unit_s} · {}% · {tag}",
-                        js::to_string(a.amount),
-                        js::to_string(a.pct_of_oils)
-                    ),
-                );
-                chip.state(States::INVALID, a.status != "ok");
-                chip.state(States::CHECKED, a.status == "ok");
-                w::tooltip(&chip, title);
-                w::row(&u)
-                    .gap(unit)
-                    .fill_width()
-                    .child(
-                        w::link(&u, a.name.clone(), move || c2.open_wiki(Some("soap-additives"))).grow(1.0),
-                    )
-                    .child(chip)
-            },
-        )
+        // Keyed by what each line shows: a new Total oils changes the % of oils and the unit
+        // changes the amount, with the same additives.
+        let items = mirror(&boxed, move || {
+            let unit_s = form.with(|f| f.u().to_owned());
+            result.with(|r| {
+                r.additives
+                    .iter()
+                    .enumerate()
+                    .map(|(i, a)| {
+                        let (lo, hi) = (js::to_string(a.usage_min), js::to_string(a.usage_max));
+                        let tag = match a.status.as_str() {
+                            "ok" => format!("OK {lo}–{hi}%"),
+                            "low" => format!("Low {lo}–{hi}%"),
+                            _ => format!("High max {hi}%"),
+                        };
+                        let title = match a.status.as_str() {
+                            "ok" => format!("Within {lo}–{hi}% of oils"),
+                            "low" => format!("Below recommended {lo}–{hi}% of oils"),
+                            _ => format!("Above recommended {lo}–{hi}% of oils"),
+                        };
+                        let chip = format!(
+                            "{} {unit_s} · {}% · {tag}",
+                            js::to_string(a.amount),
+                            js::to_string(a.pct_of_oils)
+                        );
+                        (i, a.name.clone(), chip, title, a.status == "ok")
+                    })
+                    .collect::<Vec<AdditiveShown>>()
+            })
+        });
+        w::for_each(&boxed, items, |l: &AdditiveShown| l.clone(), move |(_, name, chip, title, ok): &AdditiveShown| {
+            let c2 = c.clone();
+            let u = c.ui.clone();
+            let chip = w::badge(&u, chip.clone());
+            chip.state(States::INVALID, !*ok);
+            chip.state(States::CHECKED, *ok);
+            w::tooltip(&chip, title.clone());
+            w::row(&u)
+                .gap(unit)
+                .fill_width()
+                .child(w::link(&u, name.clone(), move || c2.open_wiki(Some("soap-additives"))).grow(1.0))
+                .child(chip)
+        })
     };
     w::column(ui).gap(unit).fill_width().child(w::heading(ui, 3, "Additives & add-ins")).child(list)
 }
