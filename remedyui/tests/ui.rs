@@ -392,14 +392,21 @@ fn an_updated_recipe_shows_and_loads_what_was_saved() {
     set_text(&mut app, "Recipe name", "First bar");
     assert!(app.press(Role::Button, "Save"));
     app.frames(2);
-    set_text(&mut app, "Recipe name", "Renamed bar");
-    assert!(app.press(Role::Button, "Update"));
-    app.frames(2);
+    // The saved list stays open while the recipe is renamed and updated.
     assert!(app.press(Role::Button, "Saved (1)"));
+    app.frames(2);
+    set_text(&mut app, "Recipe name", "Renamed bar");
+    set_number(&mut app, "Superfat %", 0, "7");
+    assert!(app.press(Role::Button, "Update"));
     app.frames(2);
     let names = saved_names(&app);
     assert_eq!(names.len(), 1, "{names:?}");
-    assert!(names[0].starts_with("Renamed bar — "), "{names:?}");
+    assert!(names[0].starts_with("Renamed bar — ") && names[0].contains("SF 7%"), "{names:?}");
+    // Loading the row brings back what was saved last.
+    set_number(&mut app, "Superfat %", 0, "5");
+    assert!(app.press(Role::Button, &names[0]));
+    app.frames(2);
+    assert_eq!(value(&app, Role::SpinButton, "Superfat %").as_deref(), Some("7"));
     let _ = std::fs::remove_dir_all(dir);
 }
 
