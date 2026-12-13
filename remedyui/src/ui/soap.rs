@@ -436,8 +436,8 @@ fn load_file(ctx: &Ctx, form: Signal<SoapForm>) {
 }
 
 fn share_recipe(ctx: &Ctx, form: Signal<SoapForm>) {
-    let Ok((payload, text)) =
-        form.with_untracked(|f| (f.save_payload(&format!("Soap {}", today(&ctx.ui))), f.format_recipe_text()))
+    let Ok((payload, text)) = form
+        .with_untracked(|f| (f.save_payload(&format!("Soap {}", today(&ctx.ui))), f.format_recipe_text()))
     else {
         return;
     };
@@ -1238,19 +1238,24 @@ fn breakdown(ctx: &Ctx, s: S) -> El {
                     .collect::<Vec<BreakdownLine>>()
             })
         });
-        w::for_each(&boxed, items, |l: &BreakdownLine| l.clone(), move |(_, id, name, line): &BreakdownLine| {
-            let id = id.clone();
-            let c2 = c.clone();
-            let u = c.ui.clone();
-            w::row(&u)
-                .gap(unit)
-                .fill_width()
-                .child(
-                    w::link(&u, name.clone(), move || c2.open_wiki(Some(&crate::wiki::oil_wiki_id(&id))))
-                        .grow(1.0),
-                )
-                .child(w::text(&u, line.clone()))
-        })
+        w::for_each(
+            &boxed,
+            items,
+            |l: &BreakdownLine| l.clone(),
+            move |(_, id, name, line): &BreakdownLine| {
+                let id = id.clone();
+                let c2 = c.clone();
+                let u = c.ui.clone();
+                w::row(&u)
+                    .gap(unit)
+                    .fill_width()
+                    .child(
+                        w::link(&u, name.clone(), move || c2.open_wiki(Some(&crate::wiki::oil_wiki_id(&id))))
+                            .grow(1.0),
+                    )
+                    .child(w::text(&u, line.clone()))
+            },
+        )
     };
     w::column(ui).gap(unit).fill_width().child(w::heading(ui, 3, "Oil breakdown")).child(list)
 }
@@ -1296,19 +1301,24 @@ fn additive_breakdown(ctx: &Ctx, s: S) -> El {
                     .collect::<Vec<AdditiveShown>>()
             })
         });
-        w::for_each(&boxed, items, |l: &AdditiveShown| l.clone(), move |(_, name, chip, title, ok): &AdditiveShown| {
-            let c2 = c.clone();
-            let u = c.ui.clone();
-            let chip = w::badge(&u, chip.clone());
-            chip.state(States::INVALID, !*ok);
-            chip.state(States::CHECKED, *ok);
-            w::tooltip(&chip, title.clone());
-            w::row(&u)
-                .gap(unit)
-                .fill_width()
-                .child(w::link(&u, name.clone(), move || c2.open_wiki(Some("soap-additives"))).grow(1.0))
-                .child(chip)
-        })
+        w::for_each(
+            &boxed,
+            items,
+            |l: &AdditiveShown| l.clone(),
+            move |(_, name, chip, title, ok): &AdditiveShown| {
+                let c2 = c.clone();
+                let u = c.ui.clone();
+                let chip = w::badge(&u, chip.clone());
+                chip.state(States::INVALID, !*ok);
+                chip.state(States::CHECKED, *ok);
+                w::tooltip(&chip, title.clone());
+                w::row(&u)
+                    .gap(unit)
+                    .fill_width()
+                    .child(w::link(&u, name.clone(), move || c2.open_wiki(Some("soap-additives"))).grow(1.0))
+                    .child(chip)
+            },
+        )
     };
     w::column(ui).gap(unit).fill_width().child(w::heading(ui, 3, "Additives & add-ins")).child(list)
 }
